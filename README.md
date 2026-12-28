@@ -9,6 +9,14 @@ This ROS 2 Jazzy package runs on a physical indoor delivery robot. It connects
 an ODROID-C4, ESP32 motor controller, YDLidar X3, wheel encoders, and MPU6050
 to support driving, map creation with `slam_toolbox`, and AMCL localization.
 
+<p align="center">
+  <a href="docs/images/physical-robot-prototype.jpeg">
+    <img src="docs/images/physical-robot-prototype.jpeg" alt="Physical AMR prototype with an aluminum chassis, front caster, exposed electronics, and a mast-mounted LiDAR and camera" width="480">
+  </a>
+  <br>
+  <em>The physical prototype used for development and supervised navigation tests.</em>
+</p>
+
 This repository contains the robot-side hardware code, physical Nav2 profile,
 and Robot Agent used to connect the robot to the web control platform.
 The related projects are
