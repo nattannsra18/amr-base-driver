@@ -97,8 +97,7 @@ and rosbags stay out of Git because they contain private layout and test data.
   </a>
 </p>
 
-*Logical interfaces and deployment boundaries, not a wiring schematic.
-Power distribution and detailed safety mechanisms are omitted.*
+*Logical architecture; wiring, power, and safety details omitted.*
 
 [Open the editable SVG](docs/assets/system-architecture-engineering.svg) ·
 [PNG version](docs/assets/system-architecture-engineering.png)
