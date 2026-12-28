@@ -22,6 +22,19 @@ and
 > session. Normal AMCL, Nav2, and web-service restarts do not lock the motors.
 > The physical motor cutoff stays within reach at all times.
 
+## Source status
+
+Documentation reviewed on 2026-12-29 against source revision `ed226b2`.
+This repository maintains the physical runtime independently of the web
+platform's `v0.6.0` release. Deployment on the ODROID must be checked separately.
+Historical measurements and outstanding acceptance work are recorded in
+[docs/VALIDATION.md](docs/VALIDATION.md); this is not a payload-validated delivery robot.
+
+Recent source capabilities include authenticated manual driving from the web,
+per-delivery Nav2 speed settings, host CPU/memory/temperature reporting, and
+an outbound camera relay. The provisional post-initial-pose verification gate
+was reverted; do not assume that additional gate is active.
+
 ## Hardware and software
 
 | Part | Role |
@@ -90,7 +103,7 @@ The source for the Robot Agent is included at
 [`robot_agent/amr_web_bridge`](robot_agent/amr_web_bridge). It is the ROS 2
 package that authenticates this ODROID with the FastAPI control plane, reports
 telemetry, diagnostics, maps and Nav2 paths, and accepts only authenticated
-navigation or emergency commands. The physical ODROID profile and hardened
+navigation, manual-driving, mapping, localization, or emergency commands. The physical ODROID profile and hardened
 systemd unit are included with the package.
 
 The base driver and Agent are built together from the same workspace:
@@ -147,9 +160,13 @@ filename. It sends no navigation goal at startup; the ESP32 watchdog also
 requires a fresh command before PWM can be applied.
 
 ```bash
-sudo ./scripts/install_navigation_service.sh \
-  --enable-motors
+sudo ./scripts/install_navigation_service.sh
 ```
+
+The installer defaults to motors disabled. Its explicit `--enable-motors`
+option persists a different startup policy; a service installed with that option
+must not be described as motor-disabled on boot. Inspect the effective
+`/etc/indoor-delivery-robot/navigation.env` before relying on startup behavior.
 
 ### Outbound live camera stream
 
@@ -162,14 +179,16 @@ sudo apt-get install ustreamer
 sudo ./scripts/install_camera_stream.sh
 ```
 
-The capture service produces 640x480 hardware MJPEG at 30 fps on loopback only.
-The Robot Agent installer also enables a separate camera relay, which sends at
-most 15 JPEG frames per second to the control plane over authenticated outbound
-WSS. The relay and server retain only the newest frame, preventing stale frames
+The capture installer defaults to 352x288 hardware MJPEG with a requested
+30 fps, bound to `127.0.0.1:8081`. `--resolution` overrides the capture size.
+The Robot Agent installer enables a separate outbound WSS camera relay with
+`CAMERA_RELAY_FPS=30`; actual frame rate depends on capture, viewers, and network
+backpressure. The web Gazebo launcher separately uses a 15 fps relay limit.
+The relay and server retain only the newest frame, preventing stale frames
 from accumulating on weak Wi-Fi. The robot needs only outbound HTTPS/WSS access;
 Tailscale and inbound camera ports are not required for normal operation.
 
-Optionally include `--map-yaml` during installation to set the first active
+Optionally include `--map-yaml` during navigation-service installation to set the first active
 map. Otherwise select a map in Map Management; the Agent saves it and starts
 the localization stack. Nav2 deliberately waits for an operator-confirmed
 Initial Pose before activating. A saved map cannot establish the physical
@@ -226,7 +245,7 @@ flowchart LR
   host -- "motors disabled / stale telemetry" --> stop
   host -- Pass --> serial["UART wheel targets"]
   serial --> mcu{"ESP32 checks"}
-  mcu -- "bad packet / watchdog / encoder stall" --> pwm0["PWM = 0<br/>fault latched"]
+  mcu -- "watchdog / IMU fault" --> pwm0["PWM = 0<br/>IMU faults latch"]
   mcu -- Pass --> pi["Wheel PI"]
   pi --> motors["TB6612FNG + motors"]
   stop --> serialstop["UART STOP"]
@@ -242,10 +261,14 @@ The base uses several layers of protection:
 4. The ESP32 checks packets and stops after a 300 ms command timeout.
 5. The physical motor cutoff stays within reach during every attended test.
 
-Wheel speed and encoder data remain visible in diagnostics and odometry, but
-the ODROID no longer infers or latches a motor fault from wheel feedback. This
-avoids false software locks; genuine MCU faults and stale telemetry still stop
-the drive.
+Wheel speed and encoder data remain visible in diagnostics and odometry.
+The serial bridge implements a configurable wheel-stall guard, but the checked-in
+`config/base_driver.yaml` sets `stall_guard_enabled: false` for an attended test
+configuration. The current firmware does not latch encoder-stall faults; IMU
+faults and the command watchdog still stop output. This configuration must not
+be presented as validated unattended operation. Verify effective parameters
+and physical acceptance before deployment; this documentation does not change
+any guard or runtime setting.
 
 A software stop is useful, but it is not a replacement for a certified
 emergency stop.
@@ -284,8 +307,11 @@ The following conservative footprint is used for physical navigation:
  [-0.087,  0.190]]
 ```
 
-Remeasure this geometry after changing wheels, hubs, sensor mounts, or the
-caster.
+These are nominal physical dimensions. The checked-in calibrated odometry
+parameters in `config/base_driver.yaml` use wheel radius `0.032085 m`, wheel
+separation `0.36094 m`, and left/right encoder CPR `2362.4` / `2367.0`. Inspect
+the effective ROS parameters to establish what a deployed robot uses.
+Remeasure and recalibrate after changing wheels, hubs, sensor mounts, or the caster.
 
 ## ROS interfaces
 
@@ -344,7 +370,22 @@ ros2 service call /set_motors_enabled std_srvs/srv/SetBool "{data: true}"
 Use the physical cutoff or a deliberate software stop when motion must stop;
 normal localization, Nav2, and web-service restarts do not lock the motors.
 
-### Black-box latency semantics
+### Black-box recording modes and latency semantics
+
+Recording is on demand in the installed physical service configuration:
+
+| Entry point | Checked-in behavior |
+| --- | --- |
+| Direct `base_hardware.launch.py` | `enable_black_box` defaults to `true` |
+| Installed base service / localization launch | Disables the launch recorder |
+| Installed Agent service | Sets `AMR_BLACK_BOX_ENABLED=false` |
+| Direct Agent process | Embedded recorder enabled unless the environment disables it |
+| Navigation installer | Installs the standalone recorder service, then disables and stops it |
+
+The standalone recorder uses the path below; the Agent's embedded recorder
+instead writes `/var/lib/indoor-delivery-robot/black-box` and incidents under
+`/var/lib/indoor-delivery-robot/incidents`. Select the path matching the actual
+recorder. No recording should be assumed to exist just because a service is installed.
 
 `black_box_recorder` retains rolling JSONL segments under
 `~/.local/state/indoor-delivery-robot/black-box`.  The `age_ms` field is the
@@ -411,6 +452,18 @@ ros2 launch amr_base_driver localization.launch.py \
 In RViz, set the initial pose in the `map` frame and verify that `/scan`
 overlaps the map. If another launch already publishes `base_link -> laser_frame`,
 use `publish_sensor_tf:=false` until the duplicate TF publisher is removed.
+
+## Web operations
+
+The physical Agent accepts bounded manual commands up to `0.30 m/s` and
+`1.0 rad/s`, refreshes a dead-man deadline, and rejects commands for another
+robot, during mapping, or while a motion stop is latched. Navigation commands
+carry separate linear/angular limits selected in the web UI and applied to
+Nav2. These software bounds are not measured safe speeds for every load or floor.
+
+Host telemetry reports CPU usage, memory usage, and temperature when available.
+The camera uses its own authenticated outbound socket so video does not share
+the operational telemetry connection.
 
 ## Nav2 status
 

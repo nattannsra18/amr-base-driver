@@ -1,6 +1,6 @@
 # ESP32 base firmware
 
-The deployed source is in
+The maintained firmware source is in
 `robot_base_tb6612_mapping_v3_floor_start/`. It targets an ESP32-WROOM DevKit
 and controls two TB6612FNG motor channels, two quadrature encoders, an MPU6050,
 and the binary UART telemetry link consumed by `amr_base_driver`.
@@ -22,7 +22,8 @@ validate the closed-loop firmware under caster and floor load.
 
 ## Reproducible build
 
-The last verified toolchain was:
+The historical 2026-09-26 verification used the following toolchain; this
+documentation refresh did not rebuild or flash the current source:
 
 - Arduino CLI 1.5.1
 - ESP32 Arduino core 3.3.11

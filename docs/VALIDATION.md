@@ -1,8 +1,9 @@
 # Physical robot validation
 
-This document records the latest validated state of the physical ODROID-C4
-robot. It is evidence for the current configuration, not a guarantee for a
-different chassis, wheel load, floor, or LiDAR mounting position.
+This document preserves dated physical-test evidence for the ODROID-C4 robot.
+It is not a fresh validation of the current source or deployed configuration,
+and does not establish performance for another chassis, payload, floor, or
+LiDAR mounting position. A documentation review on 2026-12-29 did not run the robot.
 
 ## Platform
 
@@ -16,7 +17,7 @@ different chassis, wheel load, floor, or LiDAR mounting position.
 
 ## Mapping baseline
 
-The currently validated mapping baseline uses:
+The recorded mapping baseline uses:
 
 - Drive Supervisor disabled
 - EKF `transform_time_offset: 0.0`
@@ -101,10 +102,11 @@ On 2026-09-20:
   collision. Repeating in open space exposed an RPP acceleration deadlock:
   `/cmd_vel_nav` stayed at 0.04 rad/s because the controller applied its low
   angular acceleration limit against stationary measured odometry every cycle.
-- The RPP internal `max_angular_accel` was initially raised to 6.0 rad/s^2 to
-  break that deadlock. It is now 2.5 rad/s^2 to reduce repeated heading
-  corrections, while the downstream open-loop velocity smoother remains the
-  physical limiter at 0.40 rad/s^2.
+- The RPP internal `max_angular_accel` was raised to 6.0 rad/s^2 to break
+  that deadlock; a later test used 2.5 rad/s^2. The source reviewed on
+  2026-12-29 contains 6.0 rad/s^2 in `config/nav2_physical.yaml`, with an
+  open-loop smoother angular acceleration limit of 0.40 rad/s^2. These
+  source values do not verify effective runtime parameters or a new floor test.
 
 ## 2026-09-25 black-box and controlled-motion follow-up
 
@@ -139,3 +141,19 @@ reverse the measured turn direction.  Recovery arcs now use a rolling-pivot
 rate derived from wheel separation so the inner wheel is commanded stationary.
 The complete post-deployment four-direction rerun and 20 attended deliveries
 remain pending; they must not be claimed from these partial measurements.
+
+## Source review on 2026-12-29
+
+The source at `ed226b2` includes manual web teleoperation, per-delivery speed
+profiles, host metrics, and camera transport. The post-initial-pose verification
+gate was reverted. SLAM resolution is `0.03 m/pixel` in the checked-in mapping
+profiles. Installed services disable continuous black-box recording by default.
+
+The base profile disables its optional host stall guard for attended testing;
+the firmware retains IMU fault handling and the command watchdog but does not
+latch encoder-stall faults. This is a configuration limitation, not new safety
+acceptance. See the README for recorder modes and calibrated odometry values.
+
+No hardware deployment, physical motion, payload testing, stopping-distance
+measurement, or repeat-delivery acceptance was performed during this review.
+The earlier pending tests remain pending until new measured evidence is recorded.
