@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1220" viewBox="0 0 1600 1220" role="img" aria-labelledby="title desc">
+<title id="title">Physical robot system architecture</title>
+<desc id="desc">Web control plane, ODROID software, and physical hardware. Video has a separate outbound connection. IMU and encoders connect through ESP32.</desc>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#202020"/></marker></defs>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#202020}.heading{font-size:28px;font-weight:700}.section{font-size:19px;font-weight:700;letter-spacing:1px}.name{font-size:21px;font-weight:700}.body{font-size:18px}.small{font-size:16px}.label{font-size:16px;paint-order:stroke;stroke:#fff;stroke-width:6px;stroke-linejoin:round}rect{fill:white;stroke:#222;stroke-width:1.5}.edge{fill:none;stroke:#222;stroke-width:1.7}</style>
+<rect width="1600" height="1220" style="stroke:none"/>
+<text x="800" y="45" class="heading" text-anchor="middle">PHYSICAL ROBOT — SYSTEM ARCHITECTURE</text>
+<text x="800" y="75" class="body" text-anchor="middle">Logical interfaces and deployment boundaries</text>
+<rect x="30" y="105" width="1540" height="190" style="stroke:#aaa"/>
+<text x="52" y="135" class="section" text-anchor="start">01 / WEB CONTROL PLANE</text>
+<rect x="30" y="350" width="1540" height="395" style="stroke:#aaa"/>
+<text x="52" y="380" class="section" text-anchor="start">02 / ONBOARD COMPUTER — ODROID-C4</text>
+<rect x="30" y="855" width="1540" height="275" style="stroke:#aaa"/>
+<text x="52" y="885" class="section" text-anchor="start">03 / ROBOT HARDWARE</text>
+<rect x="80" y="165" width="300" height="90"/>
+<text x="230" y="197" class="name" text-anchor="middle">Web application</text>
+<text x="230" y="225" class="body" text-anchor="middle">Next.js / React</text>
+<rect x="650" y="165" width="300" height="90"/>
+<text x="800" y="197" class="name" text-anchor="middle">Backend</text>
+<text x="800" y="225" class="body" text-anchor="middle">FastAPI</text>
+<rect x="1220" y="165" width="300" height="90"/>
+<text x="1370" y="197" class="name" text-anchor="middle">Database</text>
+<text x="1370" y="225" class="body" text-anchor="middle">PostgreSQL</text>
+<path d="M380 210H650" class="edge" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="515" y="193" class="label" text-anchor="middle">HTTPS / WebSocket</text>
+<path d="M950 210H1220" class="edge" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="1085" y="193" class="label" text-anchor="middle">Read / write</text>
+<rect x="80" y="415" width="300" height="110"/>
+<text x="230" y="447" class="name" text-anchor="middle">Camera capture / relay</text>
+<text x="230" y="475" class="body" text-anchor="middle">Hardware MJPEG</text>
+<text x="230" y="500" class="body" text-anchor="middle">Separate outbound video</text>
+<rect x="650" y="415" width="300" height="110"/>
+<text x="800" y="447" class="name" text-anchor="middle">Robot Agent</text>
+<text x="800" y="475" class="body" text-anchor="middle">Commands / telemetry</text>
+<text x="800" y="500" class="body" text-anchor="middle">Authentication / ROS interface</text>
+<path d="M800 415V255" class="edge" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="818" y="315" class="label" text-anchor="start">Authenticated WSS</text>
+<text x="818" y="338" class="small" text-anchor="start">Connection initiated by Agent</text>
+<path d="M350 415V390H550V320H690V255" class="edge" marker-end="url(#a)" stroke-dasharray="7 5"/>
+<text x="610" y="310" class="label" text-anchor="middle">Video over WSS</text>
+<rect x="1080" y="415" width="440" height="285"/>
+<text x="1300" y="447" class="name" text-anchor="middle">ROS 2 stack</text>
+<text x="1300" y="482" class="body" text-anchor="middle">LiDAR driver + scan processing</text>
+<text x="1300" y="517" class="body" text-anchor="middle">SLAM Toolbox OR AMCL + map server</text>
+<text x="1300" y="552" class="body" text-anchor="middle">Nav2 + command relay / timeout</text>
+<text x="1300" y="587" class="body" text-anchor="middle">Base driver: velocity → wheel targets</text>
+<text x="1300" y="622" class="body" text-anchor="middle">EKF: wheel odometry + IMU</text>
+<text x="1300" y="669" class="small" text-anchor="middle">Telemetry / diagnostics / mission feedback</text>
+<path d="M950 470H1080" class="edge" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="1015" y="452" class="label" text-anchor="middle">ROS 2</text>
+<text x="800" y="584" class="small" text-anchor="middle">Task commands, manual driving,</text>
+<text x="800" y="608" class="small" text-anchor="middle">mapping and localization control</text>
+<text x="230" y="584" class="small" text-anchor="middle">Video bypasses ROS 2 / DDS.</text>
+<text x="230" y="608" class="small" text-anchor="middle">Backend relays frames to web viewers.</text>
+<rect x="80" y="910" width="300" height="90"/>
+<text x="230" y="942" class="name" text-anchor="middle">USB camera</text>
+<text x="230" y="970" class="body" text-anchor="middle">Forward view</text>
+<rect x="470" y="910" width="260" height="90"/>
+<text x="600" y="942" class="name" text-anchor="middle">YDLIDAR X3</text>
+<text x="600" y="970" class="body" text-anchor="middle">Laser scan</text>
+<rect x="850" y="910" width="300" height="90"/>
+<text x="1000" y="942" class="name" text-anchor="middle">ESP32</text>
+<text x="1000" y="970" class="body" text-anchor="middle">Wheel PI / watchdog</text>
+<rect x="1220" y="910" width="300" height="90"/>
+<text x="1370" y="942" class="name" text-anchor="middle">Motor driver + motors</text>
+<text x="1370" y="970" class="body" text-anchor="middle">TB6612FNG / TT motors</text>
+<rect x="850" y="1040" width="300" height="65"/>
+<text x="1000" y="1072" class="name" text-anchor="middle">IMU + wheel encoders</text>
+<text x="1000" y="1090" class="small" text-anchor="middle">MPU6050 / left and right</text>
+<path d="M230 910V890H400V500H380" class="edge" marker-end="url(#a)"/>
+<text x="420" y="795" class="label" text-anchor="start">USB video</text>
+<path d="M600 910V785H1130V700" class="edge" marker-end="url(#a)"/>
+<text x="770" y="778" class="label" text-anchor="middle">USB / laser scan</text>
+<path d="M1000 910V815H1390V700" class="edge" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="1250" y="808" class="label" text-anchor="middle">UART: wheel targets / telemetry</text>
+<path d="M1000 1040V1000" class="edge" marker-end="url(#a)" stroke-dasharray="7 5"/>
+<text x="1020" y="1025" class="label" text-anchor="start">I²C / encoder pulses</text>
+<path d="M1150 955H1220" class="edge" marker-end="url(#a)"/>
+<text x="1185" y="939" class="label" text-anchor="middle">PWM / DIR</text>
+<text x="800" y="1170" class="small" text-anchor="middle">Arrows indicate data flow. Dashed paths identify video or sensor feedback.</text>
+<text x="800" y="1198" class="small" text-anchor="middle">SLAM and AMCL are separate modes. Power wiring and detailed safety mechanisms are omitted.</text>
+</svg>

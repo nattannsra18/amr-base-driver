@@ -92,17 +92,20 @@ and rosbags stay out of Git because they contain private layout and test data.
 ## System overview
 
 <p align="center">
-  <a href="docs/images/system-architecture-monochrome.png">
-    <img src="docs/images/system-architecture-monochrome.png" alt="Logical architecture of the web control plane, ODROID-C4 software, and physical robot hardware" width="1200">
+  <a href="docs/assets/system-architecture-engineering.svg">
+    <img src="docs/assets/system-architecture-engineering.svg" alt="Three-layer architecture showing the web control plane, ODROID-C4 software, and physical robot hardware, with separate camera transport and ESP32 sensor feedback" width="1200">
   </a>
 </p>
 
-*Logical architecture from the project report, not a wiring schematic.
+*Logical interfaces and deployment boundaries, not a wiring schematic.
 Power distribution and detailed safety mechanisms are omitted.*
 
-The figure uses simplified interface labels: the command entering the base
-driver is linear/angular velocity; the base driver converts it to wheel
-targets for the ESP32. The USB LiDAR feeds the LiDAR driver directly.
+[Open the editable SVG](docs/assets/system-architecture-engineering.svg) ·
+[PNG version](docs/assets/system-architecture-engineering.png)
+
+The base driver converts linear/angular velocity commands to wheel targets
+for the ESP32. IMU and encoder measurements pass through the ESP32; the USB
+LiDAR feeds the ROS LiDAR driver directly.
 
 The web backend owns task state and persistence; the Robot Agent initiates
 the authenticated connection from the ODROID and exchanges commands and ROS
