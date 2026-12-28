@@ -17,6 +17,19 @@ to support driving, map creation with `slam_toolbox`, and AMCL localization.
   <em>The physical prototype used for development and supervised navigation tests.</em>
 </p>
 
+### Demo — Creating a map through the web interface
+
+A physical-robot SLAM mapping test using the web interface.
+Click the thumbnail to watch the video on YouTube.
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=5Lu37r9D3EI">
+    <img src="https://img.youtube.com/vi/5Lu37r9D3EI/hqdefault.jpg" alt="Watch the physical robot SLAM mapping demo through the web interface on YouTube" width="640">
+  </a>
+  <br>
+  <a href="https://www.youtube.com/watch?v=5Lu37r9D3EI">Watch the web-based SLAM mapping demo →</a>
+</p>
+
 This repository contains the robot-side hardware code, physical Nav2 profile,
 and Robot Agent used to connect the robot to the web control platform.
 The related projects are
