@@ -9,15 +9,39 @@ This ROS 2 Jazzy package runs on a physical indoor delivery robot. It connects
 an ODROID-C4, ESP32 motor controller, YDLidar X3, wheel encoders, and MPU6050
 to support driving, map creation with `slam_toolbox`, and AMCL localization.
 
+This repository contains the robot-side hardware code, physical Nav2 profile,
+and Robot Agent used to connect the robot to the web control platform.
+The related projects are
+[Indoor Delivery Robot Platform](https://github.com/nattannsra18/indoor-delivery-robot)
+and
+[AMR Navigation, Vision & Diagnostics](https://github.com/nattannsra18/amr-navigation-vision-diagnostics).
+
+The web UI and backend live in the first linked repository; standalone Gazebo
+simulation lives in the second. This repository focuses on the physical robot.
+
+## Quick navigation
+
+- [Demo](#demo)
+- [System overview](#system-overview)
+- [Getting started](#getting-started)
+- [Hardware and wiring](#power-and-pinout)
+- [Mapping and localization](#mapping-and-localization)
+- [Web operations](#web-operations)
+- [Diagnostics and recovery](docs/OPERATIONS.md)
+- [Validation evidence](docs/VALIDATION.md) and [current limitations](#current-limitations)
+- [ESP32 firmware](firmware/esp32/README.md)
+
 <p align="center">
   <a href="docs/images/physical-robot-prototype.jpeg">
-    <img src="docs/images/physical-robot-prototype.jpeg" alt="Physical AMR prototype with an aluminum chassis, front caster, exposed electronics, and a mast-mounted LiDAR and camera" width="480">
+    <img src="docs/images/physical-robot-prototype.jpeg" alt="Physical AMR prototype with an aluminum chassis, front caster, exposed electronics, and a mast-mounted LiDAR and camera" width="400">
   </a>
   <br>
   <em>The physical prototype used for development and supervised navigation tests.</em>
 </p>
 
-### Demo — Creating a map through the web interface
+## Demo
+
+### Creating a map through the web interface
 
 A physical-robot SLAM mapping test using the web interface.
 Click the thumbnail to watch the video on YouTube.
@@ -29,13 +53,6 @@ Click the thumbnail to watch the video on YouTube.
   <br>
   <a href="https://www.youtube.com/watch?v=5Lu37r9D3EI">Watch the web-based SLAM mapping demo →</a>
 </p>
-
-This repository contains the robot-side hardware code, physical Nav2 profile,
-and Robot Agent used to connect the robot to the web control platform.
-The related projects are
-[Indoor Delivery Robot Platform](https://github.com/nattannsra18/indoor-delivery-robot)
-and
-[AMR Navigation, Vision & Diagnostics](https://github.com/nattannsra18/amr-navigation-vision-diagnostics).
 
 > [!CAUTION]
 > A fresh base launch starts with motor output disabled. After telemetry and
@@ -74,49 +91,41 @@ and rosbags stay out of Git because they contain private layout and test data.
 
 ## System overview
 
-```mermaid
-flowchart LR
-  user["Operator<br/>RViz / keyboard"] --> command["Teleop or Nav2 command"]
+<p align="center">
+  <a href="docs/images/system-architecture-monochrome.png">
+    <img src="docs/images/system-architecture-monochrome.png" alt="Logical architecture of the web control plane, ODROID-C4 software, and physical robot hardware" width="1200">
+  </a>
+</p>
 
-  subgraph odroid["ODROID-C4 · ROS 2 Jazzy"]
-    relay["cmd_vel_passthrough"]
-    bridge["serial_bridge"]
-    resampler["scan_resampler"]
-    ekf["robot_localization EKF"]
-    slam["SLAM Toolbox"]
-    amcl["Map server + AMCL"]
-  end
+*Logical architecture from the project report, not a wiring schematic.
+Power distribution and detailed safety mechanisms are omitted.*
 
-  subgraph sensors["Sensors"]
-    lidar["YDLidar X3"]
-    encoder["Wheel encoders"]
-    imu["MPU6050"]
-  end
+The figure uses simplified interface labels: the command entering the base
+driver is linear/angular velocity; the base driver converts it to wheel
+targets for the ESP32. The USB LiDAR feeds the LiDAR driver directly.
 
-  subgraph drive["Drive hardware"]
-    esp32["ESP32<br/>wheel PI + watchdog"]
-    driver["TB6612FNG"]
-    motors["Left + right motors"]
-  end
-
-  command -->|"/cmd_vel"| relay
-  relay -->|"/cmd_vel_safe"| bridge
-  bridge <-->|"115200 baud<br/>binary + CRC-16"| esp32
-  esp32 --> driver --> motors
-  encoder --> esp32
-  imu --> esp32
-  esp32 -->|"/wheel/odometry<br/>/imu/data_raw<br/>/diagnostics"| bridge
-  bridge --> ekf
-  lidar -->|"/scan_raw"| resampler
-  resampler -->|"/scan"| slam
-  resampler -->|"/scan"| amcl
-  ekf -->|"/odometry/filtered"| slam
-  ekf -->|"/odometry/filtered"| amcl
-```
+The web backend owns task state and persistence; the Robot Agent initiates
+the authenticated connection from the ODROID and exchanges commands and ROS
+telemetry. Camera frames use a separate outbound relay, not ROS/DDS video.
+The web components are maintained in the linked platform repository.
 
 The ODROID runs ROS, state estimation, and diagnostics. The ESP32 handles the
 wheel loop and turns PWM off when commands stop arriving. SLAM and AMCL share
 the same scan and EKF output, but operate as separate modes.
+
+## Getting started
+
+For a new chassis, start with wiring and commissioning; these profiles are
+specific to the reference robot, not a plug-and-play hardware guarantee.
+
+1. Check [power and pinout](#power-and-pinout) and the
+   [ESP32 firmware guide](firmware/esp32/README.md).
+2. Follow [Build and first checks](#build-and-first-checks) with motors disabled.
+3. For browser operation, configure the [Web Robot Agent](#web-robot-agent)
+   and install the [boot service](#start-after-odroid-power-on).
+4. Configure the optional [camera stream](#outbound-live-camera-stream).
+5. Create or select a map, set Initial Pose, and verify
+   [localization](#mapping-and-localization) before an attended navigation test.
 
 ## Web Robot Agent
 
@@ -189,7 +198,15 @@ option persists a different startup policy; a service installed with that option
 must not be described as motor-disabled on boot. Inspect the effective
 `/etc/indoor-delivery-robot/navigation.env` before relying on startup behavior.
 
-### Outbound live camera stream
+Optionally include `--map-yaml` during navigation-service installation to set the first active
+map. Otherwise select a map in Map Management; the Agent saves it and starts
+the localization stack. Nav2 deliberately waits for an operator-confirmed
+Initial Pose before activating. A saved map cannot establish the physical
+robot's current position after it has been moved while powered off. Set the
+Initial Pose in the web control center after placing the robot; this only
+establishes localization and does not issue a motion command.
+
+## Outbound live camera stream
 
 The dashboard camera uses the webcam's hardware MJPEG output directly, without
 publishing video frames over ROS 2 or DDS. Install the lightweight boot service
@@ -208,14 +225,6 @@ backpressure. The web Gazebo launcher separately uses a 15 fps relay limit.
 The relay and server retain only the newest frame, preventing stale frames
 from accumulating on weak Wi-Fi. The robot needs only outbound HTTPS/WSS access;
 Tailscale and inbound camera ports are not required for normal operation.
-
-Optionally include `--map-yaml` during navigation-service installation to set the first active
-map. Otherwise select a map in Map Management; the Agent saves it and starts
-the localization stack. Nav2 deliberately waits for an operator-confirmed
-Initial Pose before activating. A saved map cannot establish the physical
-robot's current position after it has been moved while powered off. Set the
-Initial Pose in the web control center after placing the robot; this only
-establishes localization and does not issue a motion command.
 
 ## Power and pinout
 
@@ -391,54 +400,12 @@ ros2 service call /set_motors_enabled std_srvs/srv/SetBool "{data: true}"
 Use the physical cutoff or a deliberate software stop when motion must stop;
 normal localization, Nav2, and web-service restarts do not lock the motors.
 
-### Black-box recording modes and latency semantics
+### Diagnostics and recording
 
-Recording is on demand in the installed physical service configuration:
-
-| Entry point | Checked-in behavior |
-| --- | --- |
-| Direct `base_hardware.launch.py` | `enable_black_box` defaults to `true` |
-| Installed base service / localization launch | Disables the launch recorder |
-| Installed Agent service | Sets `AMR_BLACK_BOX_ENABLED=false` |
-| Direct Agent process | Embedded recorder enabled unless the environment disables it |
-| Navigation installer | Installs the standalone recorder service, then disables and stops it |
-
-The standalone recorder uses the path below; the Agent's embedded recorder
-instead writes `/var/lib/indoor-delivery-robot/black-box` and incidents under
-`/var/lib/indoor-delivery-robot/incidents`. Select the path matching the actual
-recorder. No recording should be assumed to exist just because a service is installed.
-
-`black_box_recorder` retains rolling JSONL segments under
-`~/.local/state/indoor-delivery-robot/black-box`.  The `age_ms` field is the
-ROS message-header timestamp to recorder-callback age measured on the same
-ODROID clock.  It is an operational end-to-end proxy that includes publisher,
-executor, DDS transport, and scheduling delay; sensor topics may also include
-driver timestamping delay.  It is deliberately **not** labelled wire-only DDS
-latency.  This proxy is sufficient for diagnosing control-impacting stale data
-on the single-computer robot.  Use a sequence-matched ping/pong publisher only
-when validating DDS transport independently or moving publishers off-board.
-
-Audit a rolling window or an incident snapshot without sending any motion
-command. The report checks ESP32 faults, telemetry-inconsistent stall reports,
-expired commands that remain non-zero, and wheel-odometry/IMU direction signs:
-
-```bash
-ros2 run amr_base_driver motion_audit \
-  ~/.local/state/indoor-delivery-robot/black-box
-```
-
-`odometry_imu_sign: NO_DATA` is expected while stationary; it becomes PASS or
-FAIL only after the window contains commanded motion above the noise threshold.
-
-Run the attended encoder/odometry direction check only with a clear floor and
-the physical cutoff in reach.  Its safe defaults are 0.12 m for straight and
-reverse motion, 0.20 rad for each rolling pivot, and an 8 s hard deadline:
-
-```bash
-source /opt/ros/jazzy/setup.bash
-source ~/amr_ws/install/setup.bash
-./scripts/run_controlled_motion_hil.sh --execute
-```
+Black-box recording is on demand in the installed physical services; direct
+launch defaults differ. See [Diagnostics and recovery](docs/OPERATIONS.md)
+for recording modes, latency interpretation, motion audits, and attended
+encoder/odometry checks.
 
 ## Mapping and localization
 
@@ -496,25 +463,9 @@ procedure and current validation evidence.
 
 ## Keyboard station and fault recovery
 
-`robot_station.sh station` opens the mapping stack, a WASD controller, and a
-live sensor dashboard. It publishes at 20 Hz while a movement key is held and
-sends zero after 0.35 seconds without input. Space or X stops, Q exits, and R
-resets wheel odometry while stopped.
-
-```bash
-./robot_station.sh station
-./robot_station.sh stop
-```
-
-After physically clearing the robot and confirming that it has stopped, clear
-a latched fault:
-
-```bash
-ros2 service call /clear_motor_fault std_srvs/srv/Trigger '{}'
-```
-
-Do not resume motion until `/diagnostics` reports `mcu_fault=0`, fresh serial
-telemetry, and zero wheel motion.
+See [Diagnostics and recovery](docs/OPERATIONS.md#keyboard-station-and-fault-recovery)
+for the keyboard station, dead-man controls, and the fault-clearing procedure.
+Fix the physical cause and verify fresh telemetry before resuming motion.
 
 ## Firmware and UART
 
@@ -552,6 +503,7 @@ amr-base-driver/
 ├── robot_agent/           # Web Robot Agent, profiles, service, and tests
 ├── scripts/               # Agent installation and hardware-contract checks
 ├── test/                  # Protocol, safety, estimation, and scan tests
+├── docs/OPERATIONS.md     # Recording, audits, and fault recovery
 ├── docs/VALIDATION.md     # Physical-test notes
 ├── 99-amr-serial.rules    # Stable USB device naming
 └── robot_station.sh       # Mapping/calibration workstation
